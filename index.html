@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>고질라 낙서 대모험</title>
+<style>
+  :root{
+    --bg:#0e1726; --panel:#16233a; --ink:#eaf2ff; --muted:#9fb3d1;
+    --p1:#ff5252; --p2:#42a5f5; --p3:#66bb6a; --p4:#ffca28;
+    --accent:#7cf06a;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:"Comic Sans MS","Trebuchet MS",system-ui,AppleSDGothicNeo,sans-serif;
+    overflow:hidden; touch-action:none;}
+  #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;}
+  canvas{background:#0b1220;display:block;}
+  #game{width:100%;height:100%;image-rendering:auto;}
+
+  /* ----- overlay screens ----- */
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center;
+    background:radial-gradient(120% 120% at 50% 0%, #1b2c4a 0%, #0e1726 70%);}
+  .screen.on{display:flex;}
+  h1{font-size:clamp(28px,6vw,64px);margin:0;color:var(--accent);
+    text-shadow:3px 3px 0 #1c3a1a, -2px -2px 0 #0a3d0a;letter-spacing:1px;}
+  h2{margin:0;font-size:clamp(20px,4vw,34px);}
+  p.sub{color:var(--muted);margin:0;max-width:680px;line-height:1.5;}
+  .btn{cursor:pointer;border:none;border-radius:16px;padding:14px 26px;
+    font-size:20px;font-weight:bold;font-family:inherit;color:#06210a;
+    background:var(--accent);box-shadow:0 5px 0 #2f7a25;transition:transform .05s;}
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #2f7a25;}
+  .btn.ghost{background:#26456e;color:#dceaff;box-shadow:0 5px 0 #16294a;}
+  .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center;}
+
+  /* player count picker */
+  .pcount{display:flex;gap:14px;}
+  .pcount .opt{width:74px;height:74px;border-radius:18px;
+    background:#1b2c4a;color:#fff;font-size:30px;font-weight:bold;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;border:3px solid #2a4a78;}
+  .pcount .opt.sel{background:var(--accent);color:#06210a;border-color:#bdf5b0;}
+
+  /* ----- drawing editor ----- */
+  #drawWrap{display:flex;flex-direction:column;align-items:center;gap:14px;}
+  #drawStage{position:relative;width:320px;height:440px;border-radius:18px;overflow:hidden;
+    background:#f7faff;box-shadow:0 10px 30px rgba(0,0,0,.5);}
+  #drawStage canvas{position:absolute;inset:0;width:320px;height:440px;background:transparent;}
+  #guide{z-index:1;}
+  #pad{z-index:2;touch-action:none;cursor:crosshair;}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:360px;}
+  .swatch{width:34px;height:34px;border-radius:50%;border:3px solid #fff3;cursor:pointer;}
+  .swatch.sel{border-color:#fff;transform:scale(1.12);}
+  .tbtn{padding:8px 12px;border-radius:12px;border:none;background:#26456e;color:#fff;
+    font-family:inherit;font-weight:bold;cursor:pointer;font-size:15px;}
+  .tbtn.sel{background:var(--accent);color:#06210a;}
+  .sizes{display:flex;gap:6px;align-items:center;}
+  .sizedot{background:#26456e;border-radius:50%;cursor:pointer;}
+  .sizedot.sel{outline:3px solid var(--accent);}
+  #drawTitle .who{display:inline-block;padding:2px 12px;border-radius:10px;color:#06210a;font-weight:bold;}
+
+  /* HUD */
+  #hud{position:absolute;top:8px;left:8px;right:8px;display:none;justify-content:space-between;
+    align-items:flex-start;pointer-events:none;z-index:5;font-weight:bold;}
+  #hud.on{display:flex;}
+  .lifebox{display:flex;gap:10px;flex-wrap:wrap;}
+  .ptag{background:#0008;border-radius:12px;padding:5px 10px;font-size:15px;display:flex;gap:6px;align-items:center;}
+  .heart{font-size:14px;}
+  #coinHud{background:#0008;border-radius:12px;padding:6px 14px;font-size:20px;color:#ffd54a;}
+  #lvlHud{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#0008;
+    border-radius:12px;padding:6px 14px;font-size:16px;display:none;z-index:5;}
+  #lvlHud.on{display:block;}
+
+  .keys{font-size:14px;color:var(--muted);line-height:1.7;background:#0b1220aa;padding:12px 16px;border-radius:14px;}
+  .keys b{color:#fff;}
+  .small{font-size:14px;color:var(--muted);}
+  kbd{background:#26456e;border-radius:6px;padding:1px 7px;font-family:inherit;font-size:13px;border-bottom:2px solid #16294a;}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="lifebox" id="lifebox"></div>
+    <div id="coinHud">🪙 0</div>
+  </div>
+  <div id="lvlHud"></div>
+
+  <!-- TITLE -->
+  <div class="screen on" id="scrTitle">
+    <h1>🦖 고질라 낙서 대모험</h1>
+    <p class="sub">내가 그린 고질라가 진짜로 뛰어다니는 횡스크롤 게임!<br>몇 명이 같이 할까요? (한 컴퓨터 키보드로 함께 플레이)</p>
+    <div class="pcount" id="pcount">
+      <div class="opt sel" data-n="1">1</div>
+      <div class="opt" data-n="2">2</div>
+      <div class="opt" data-n="3">3</div>
+      <div class="opt" data-n="4">4</div>
+    </div>
+    <div class="row">
+      <button class="btn" id="goDraw">✏️ 그림 그리기 시작</button>
+      <button class="btn ghost" id="goQuick">⚡ 기본 고질라로 바로 놀기</button>
+    </div>
+    <div class="keys" id="keysInfo"></div>
+  </div>
+
+  <!-- DRAW -->
+  <div class="screen" id="scrDraw">
+    <h2 id="drawTitle"><span class="who" id="whoTag">플레이어 1</span> 의 고질라를 그려줘!</h2>
+    <p class="small">졸라맨 뼈대 위에 색칠하듯 그리면, 그 그림이 그대로 움직여요.</p>
+    <div id="drawWrap">
+      <div id="drawStage">
+        <canvas id="guide" width="320" height="440"></canvas>
+        <canvas id="pad" width="320" height="440"></canvas>
+      </div>
+      <div class="tools" id="palette"></div>
+      <div class="tools">
+        <div class="sizes" id="sizes"></div>
+        <button class="tbtn" id="eraser">🧽 지우개</button>
+        <button class="tbtn" id="undo">↩️ 되돌리기</button>
+        <button class="tbtn" id="clear">🗑️ 전체 지우기</button>
+        <button class="tbtn" id="fillDefault">🦖 기본 고질라</button>
+      </div>
+      <div class="row">
+        <button class="btn ghost" id="drawBack">⬅️ 뒤로</button>
+        <button class="btn" id="drawDone">✅ 이 그림으로 놀기!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WIN / GAMEOVER -->
+  <div class="screen" id="scrEnd">
+    <h1 id="endTitle">🏁 도착!</h1>
+    <p class="sub" id="endMsg"></p>
+    <div class="row">
+      <button class="btn" id="nextLevel">➡️ 다음 스테이지</button>
+      <button class="btn ghost" id="retry">🔁 다시 하기</button>
+      <button class="btn ghost" id="toTitle">🏠 처음으로</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =========================================================================
+   고질라 낙서 대모험 — 단일 파일 프로토타입
+   - 부위별 그리기(졸라맨 뼈대) → 커스텀 본 애니메이션
+   - 랜덤 생성 횡스크롤 플랫포머
+   - 로컬 1~4인 (한 키보드)  ※ 온라인은 다음 단계(서버 필요)
+   ========================================================================= */
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const PCOL = ['#ff5252','#42a5f5','#66bb6a','#ffca28'];
+const PNAME = ['플레이어 1','플레이어 2','플레이어 3','플레이어 4'];
+
+/* ---- utility ---- */
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function rand(a,b){return a+Math.random()*(b-a);}
+function randi(a,b){return Math.floor(rand(a,b+1));}
+function chance(p){return Math.random()<p;}
+
+/* ============================ INPUT ====================================== */
+const KEYMAP = [
+  {left:'ArrowLeft', right:'ArrowRight', jump:['ArrowUp']},
+  {left:'KeyA',      right:'KeyD',       jump:['KeyW']},
+  {left:'KeyJ',      right:'KeyL',       jump:['KeyI']},
+  {left:'Numpad4',   right:'Numpad6',    jump:['Numpad8','Digit8']},
+];
+const keys = {};
+const jumpEdge = [false,false,false,false]; // set on keydown, consumed each frame
+window.addEventListener('keydown', e=>{
+  keys[e.code]=true;
+  KEYMAP.forEach((m,i)=>{ if(m.jump.includes(e.code)) jumpEdge[i]=true; });
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  if(e.code==='KeyR' && state.phase==='play') startGame(state.numPlayers, state.level);
+});
+window.addEventListener('keyup', e=>{ keys[e.code]=false; });
+
+/* ============================ RIG (부위별) =============================== */
+/* 그리기 캔버스(320x440) 좌표 기준. O = 엉덩이 중심(160,252). */
+const O = {x:160, y:252};
+const DISP = 0.20;          // 화면 표시 배율
+const FOOT_OFF = 178*DISP;  // O에서 발까지(아래) = 35.6px
+const CHAR_H  = 84;         // 충돌 박스 높이
+const HALF_W  = 15;         // 충돌 박스 반폭
+
+// 각 부위: 그리기캔버스에서 잘라낼 박스 + 회전 피벗(관절)
+const PARTS = [
+  {key:'legL', box:[118,250,44,180], pivot:[146,252]},
+  {key:'legR', box:[158,250,44,180], pivot:[174,252]},
+  {key:'armL', box:[ 92,126,48,132], pivot:[132,140]},
+  {key:'torso',box:[120,118,80,138], pivot:[160,124]},
+  {key:'armR', box:[180,126,48,132], pivot:[188,140]},
+  {key:'head', box:[112, 16,96,104], pivot:[160,118]},
+];
+// 그리는 순서(뒤→앞): 뒷다리,뒷팔,몸통,머리,앞다리,앞팔
+const DRAW_ORDER = ['legL','armL','torso','head','legR','armR'];
+
+function buildRig(srcCanvas){
+  const rig = {};
+  for(const p of PARTS){
+    const [bx,by,bw,bh]=p.box;
+    const c=document.createElement('canvas'); c.width=bw; c.height=bh;
+    const cx=c.getContext('2d');
+    cx.drawImage(srcCanvas, bx,by,bw,bh, 0,0,bw,bh);
+    rig[p.key]={
+      img:c, w:bw, h:bh,
+      pivotImg:{x:p.pivot[0]-bx, y:p.pivot[1]-by},     // 이미지 안 피벗
+      attach:{x:p.pivot[0]-O.x, y:p.pivot[1]-O.y},     // O 기준 관절 위치
+    };
+  }
+  return rig;
+}
+
+/* 부위별 회전각(라디안). 걷기/점프/정지 모션 */
+function poseAngles(pl){
+  const a={legL:0,legR:0,armL:0,armR:0,torso:0,head:0};
+  if(!pl.onGround){
+    // 점프: 팔 올리고 다리 살짝 벌림
+    a.armL=-2.5; a.armR=2.5; a.legL=0.35; a.legR=-0.15;
+  } else if(Math.abs(pl.vx)>0.4){
+    const p=pl.walkPhase;
+    a.legL=Math.sin(p)*0.55; a.legR=Math.sin(p+Math.PI)*0.55;
+    a.armL=Math.sin(p+Math.PI)*0.45; a.armR=Math.sin(p)*0.45;
+    a.torso=Math.sin(p*2)*0.04;
+  } else {
+    const b=Math.sin(pl.idle)*0.06;
+    a.armL=0.12+b; a.armR=-0.12-b; a.head=b*0.5;
+  }
+  return a;
+}
+
+function drawRig(rig, wx, wy, dir, ang, tint, alpha){
+  ctx.save();
+  ctx.translate(wx,wy);
+  ctx.scale(dir*DISP, DISP);
+  if(alpha!=null) ctx.globalAlpha=alpha;
+  for(const key of DRAW_ORDER){
+    const part=rig[key]; if(!part) continue;
+    ctx.save();
+    ctx.translate(part.attach.x, part.attach.y);
+    ctx.rotate(ang[key]||0);
+    ctx.drawImage(part.img, -part.pivotImg.x, -part.pivotImg.y);
+    ctx.restore();
+  }
+  ctx.restore();
+  if(alpha!=null) ctx.globalAlpha=1;
+}
+
+/* ===================== 기본(랜덤) 고질라 그리기 ========================= */
+function drawDefaultGodzilla(g, colorMain){
+  g.clearRect(0,0,320,440);
+  const body = colorMain || '#4caf50';
+  const belly= '#cddc39';
+  g.lineJoin='round'; g.lineCap='round';
+  // 다리
+  g.fillStyle=body;
+  rrect(g,128,250,28,170,14); rrect(g,166,250,28,170,14);
+  g.fillStyle='#2e7d32'; // 발
+  rrect(g,118,400,46,30,12); rrect(g,156,400,46,30,12);
+  // 몸통
+  g.fillStyle=body; rrect(g,122,120,76,150,30);
+  g.fillStyle=belly; rrect(g,138,150,44,100,22);
+  // 팔
+  g.fillStyle=body; rrect(g,96,130,34,120,16); rrect(g,190,130,34,120,16);
+  // 등 가시
+  g.fillStyle='#fff176';
+  for(let i=0;i<5;i++){ const ty=130+i*26; tri(g,118,ty,108,ty+12,118,ty+24); tri(g,202,ty,212,ty+12,202,ty+24); }
+  // 머리
+  g.fillStyle=body; rrect(g,116,24,88,92,34);
+  // 눈
+  g.fillStyle='#fff'; circle(g,142,64,12); circle(g,178,64,12);
+  g.fillStyle='#111'; circle(g,145,66,6); circle(g,181,66,6);
+  // 입/이빨
+  g.strokeStyle='#1b5e20'; g.lineWidth=4; g.beginPath(); g.moveTo(132,92); g.lineTo(188,92); g.stroke();
+  g.fillStyle='#fff'; for(let i=0;i<5;i++){ tri(g,134+i*12,92,140+i*12,92,137+i*12,100); }
+  // 콧구멍
+  g.fillStyle='#1b5e20'; circle(g,150,80,3); circle(g,170,80,3);
+}
+function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();g.fill();}
+function circle(g,x,y,r){g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+function tri(g,x1,y1,x2,y2,x3,y3){g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.lineTo(x3,y3);g.closePath();g.fill();}
+
+/* ============================ 그리기 에디터 ============================= */
+const guide = document.getElementById('guide').getContext('2d');
+const padCanvas = document.getElementById('pad');
+const pad = padCanvas.getContext('2d');
+let brushColor='#4caf50', brushSize=14, erasing=false;
+let drawing=false, lastX=0, lastY=0;
+const undoStack=[];
+
+function drawSkeletonGuide(){
+  const g=guide; g.clearRect(0,0,320,440);
+  g.strokeStyle='#c9d6e8'; g.fillStyle='#c9d6e8'; g.lineWidth=6; g.lineCap='round';
+  // 머리
+  g.beginPath(); g.arc(160,68,40,0,7); g.stroke();
+  // 척추
+  line(g,160,108,160,250);
+  // 팔
+  line(g,132,140,108,250); line(g,188,140,212,250);
+  // 다리
+  line(g,160,250,146,420); line(g,160,250,174,420);
+  // 관절 점
+  g.fillStyle='#9fb3d1';
+  [[160,68],[132,140],[188,140],[160,250],[146,420],[174,420]].forEach(p=>{g.beginPath();g.arc(p[0],p[1],5,0,7);g.fill();});
+  g.fillStyle='#aebfd6'; g.font='13px sans-serif'; g.textAlign='center';
+  g.fillText('머리', 232,70); g.fillText('팔',90,200); g.fillText('몸통',250,190); g.fillText('다리',120,360);
+}
+function line(g,a,b,c,d){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke();}
+
+function pushUndo(){
+  try{ undoStack.push(pad.getImageData(0,0,320,440)); if(undoStack.length>15) undoStack.shift(); }catch(e){}
+}
+function padPos(e){
+  const r=padCanvas.getBoundingClientRect();
+  const t=e.touches?e.touches[0]:e;
+  return { x:(t.clientX-r.left)*(320/r.width), y:(t.clientY-r.top)*(440/r.height) };
+}
+function startStroke(e){
+  e.preventDefault(); pushUndo(); drawing=true;
+  const p=padPos(e); lastX=p.x; lastY=p.y; strokeTo(p.x,p.y);
+}
+function moveStroke(e){
+  if(!drawing) return; e.preventDefault();
+  const p=padPos(e); strokeTo(p.x,p.y); lastX=p.x; lastY=p.y;
+}
+function endStroke(){ drawing=false; }
+function strokeTo(x,y){
+  pad.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
+  pad.strokeStyle=brushColor; pad.fillStyle=brushColor;
+  pad.lineWidth=brushSize*(erasing?2:1); pad.lineCap='round'; pad.lineJoin='round';
+  pad.beginPath(); pad.moveTo(lastX,lastY); pad.lineTo(x,y); pad.stroke();
+  pad.beginPath(); pad.arc(x,y,(brushSize*(erasing?2:1))/2,0,7); pad.fill();
+}
+padCanvas.addEventListener('mousedown',startStroke);
+padCanvas.addEventListener('mousemove',moveStroke);
+window.addEventListener('mouseup',endStroke);
+padCanvas.addEventListener('touchstart',startStroke,{passive:false});
+padCanvas.addEventListener('touchmove',moveStroke,{passive:false});
+padCanvas.addEventListener('touchend',endStroke);
+
+// palette
+const COLORS=['#4caf50','#2e7d32','#cddc39','#ff5252','#42a5f5','#ffca28','#9c27b0','#ff9800','#795548','#111111','#ffffff','#00bcd4'];
+const paletteEl=document.getElementById('palette');
+COLORS.forEach((c,i)=>{
+  const d=document.createElement('div'); d.className='swatch'+(i===0?' sel':''); d.style.background=c;
+  d.onclick=()=>{ brushColor=c; erasing=false; document.getElementById('eraser').classList.remove('sel');
+    [...paletteEl.children].forEach(x=>x.classList.remove('sel')); d.classList.add('sel'); };
+  paletteEl.appendChild(d);
+});
+// sizes
+const SIZES=[8,14,24,38]; const sizesEl=document.getElementById('sizes');
+SIZES.forEach((s,i)=>{
+  const d=document.createElement('div'); d.className='sizedot'+(i===1?' sel':'');
+  d.style.width=d.style.height=(s+6)+'px'; d.style.background='#cfe';
+  d.onclick=()=>{ brushSize=s; [...sizesEl.children].forEach(x=>x.classList.remove('sel')); d.classList.add('sel'); };
+  sizesEl.appendChild(d);
+});
+document.getElementById('eraser').onclick=function(){ erasing=!erasing; this.classList.toggle('sel',erasing); };
+document.getElementById('undo').onclick=()=>{ const im=undoStack.pop(); if(im) pad.putImageData(im,0,0); };
+document.getElementById('clear').onclick=()=>{ pushUndo(); pad.clearRect(0,0,320,440); };
+document.getElementById('fillDefault').onclick=()=>{ pushUndo(); drawDefaultGodzilla(pad, PCOL[state.drawIndex]); };
+
+/* ============================ 게임 상태 ================================= */
+const state = {
+  phase:'title',      // title | draw | play | end
+  numPlayers:1,
+  drawIndex:0,
+  rigs:[],            // 각 플레이어 rig
+  level:1,
+  players:[],
+  coins:0,
+  level_data:null,
+  camX:0,
+  lastT:0,
+};
+
+/* ----- 화면 전환 ----- */
+function show(id){
+  ['scrTitle','scrDraw','scrEnd'].forEach(s=>document.getElementById(s).classList.remove('on'));
+  document.getElementById('hud').classList.remove('on');
+  document.getElementById('lvlHud').classList.remove('on');
+  if(id) document.getElementById(id).classList.add('on');
+}
+
+/* title: player count */
+let pendingN=1;
+document.querySelectorAll('#pcount .opt').forEach(o=>{
+  o.onclick=()=>{ document.querySelectorAll('#pcount .opt').forEach(x=>x.classList.remove('sel'));
+    o.classList.add('sel'); pendingN=+o.dataset.n; };
+});
+const KEYTXT=[
+ '<b style="color:var(--p1)">P1</b> 이동 <kbd>←</kbd><kbd>→</kbd>  점프 <kbd>↑</kbd>',
+ '<b style="color:var(--p2)">P2</b> 이동 <kbd>A</kbd><kbd>D</kbd>  점프 <kbd>W</kbd>',
+ '<b style="color:var(--p3)">P3</b> 이동 <kbd>J</kbd><kbd>L</kbd>  점프 <kbd>I</kbd>',
+ '<b style="color:var(--p4)">P4</b> 이동 <kbd>4</kbd><kbd>6</kbd>  점프 <kbd>8</kbd>(넘패드)',
+];
+function refreshKeys(){ document.getElementById('keysInfo').innerHTML =
+  KEYTXT.slice(0,pendingN).join('<br>') + '<br><span class="small">게임 중 <kbd>R</kbd> 다시 시작</span>'; }
+document.querySelectorAll('#pcount .opt').forEach(o=>o.addEventListener('click',refreshKeys));
+refreshKeys();
+
+document.getElementById('goDraw').onclick=()=>{
+  state.numPlayers=pendingN; state.rigs=[]; state.drawIndex=0;
+  beginDrawFor(0);
+};
+document.getElementById('goQuick').onclick=()=>{
+  state.numPlayers=pendingN; state.rigs=[];
+  for(let i=0;i<pendingN;i++){ pad.clearRect(0,0,320,440); drawDefaultGodzilla(pad,PCOL[i]); state.rigs.push(buildRig(padCanvas)); }
+  state.level=1; startGame(pendingN,1);
+};
+
+function beginDrawFor(i){
+  state.drawIndex=i; state.phase='draw';
+  undoStack.length=0;
+  pad.clearRect(0,0,320,440);
+  drawSkeletonGuide();
+  drawDefaultGodzilla(pad, PCOL[i]); // 기본 그림을 깔아주고 위에 덧칠 가능
+  const tag=document.getElementById('whoTag');
+  tag.textContent=PNAME[i]; tag.style.background=PCOL[i];
+  show('scrDraw');
+}
+document.getElementById('drawDone').onclick=()=>{
+  state.rigs[state.drawIndex]=buildRig(padCanvas);
+  if(state.drawIndex+1 < state.numPlayers){ beginDrawFor(state.drawIndex+1); }
+  else { state.level=1; startGame(state.numPlayers,1); }
+};
+// 뒤로: 이전 플레이어 그리기로, 첫 플레이어면 타이틀로
+document.getElementById('drawBack').onclick=()=>{
+  if(state.drawIndex>0){ beginDrawFor(state.drawIndex-1); }
+  else { state.phase='title'; show('scrTitle'); }
+};
+
+/* ============================ 레벨 생성(랜덤) =========================== */
+const GROUND_Y = 470;            // 땅 윗면
+const WORLD_BOTTOM = H + 120;    // 추락 한계
+
+function genLevel(level){
+  const plats=[], coins=[], enemies=[];
+  const targetLen = 3800 + level*1400;
+  let x=0;
+  // 시작 안전 발판
+  plats.push({x:0,y:GROUND_Y,w:760,h:120});
+  let segY=GROUND_Y;
+  x=760;
+  const maxGap = clamp(70+level*8, 70, 140);
+
+  while(x < targetLen){
+    // 가끔 단차
+    if(chance(0.5)) segY = clamp(segY + randi(-1,1)*randi(30,70), 300, GROUND_Y);
+    const w = randi(150, 360);
+    plats.push({x:x, y:segY, w:w, h:WORLD_BOTTOM-segY});
+    // 발판 위 코인
+    const nc=randi(0,3);
+    for(let k=0;k<nc;k++) coins.push({x:x+30+k*40+rand(0,20), y:segY-40, got:false, t:rand(0,6)});
+    // 공중 발판 + 코인
+    if(chance(0.45)){
+      const fw=randi(70,150), fx=x+randi(20,Math.max(25,w-fw-20)), fy=segY-randi(110,170);
+      plats.push({x:fx,y:clamp(fy,170,segY-90),w:fw,h:18,float:true});
+      for(let k=0;k<randi(1,3);k++) coins.push({x:fx+20+k*36, y:clamp(fy,170,segY-90)-34, got:false, t:rand(0,6)});
+    }
+    // 적 (밟아서 처치 = 고질라 발구르기)
+    if(level>=1 && w>180 && chance(0.55)){
+      enemies.push({x:x+w*0.5, y:segY, w:34,h:30, dir:chance(0.5)?1:-1, vx:0,
+                    minx:x+24, maxx:x+w-24, alive:true, t:rand(0,6), pop:0});
+    }
+    // 다음 구간 (구덩이)
+    const gap = chance(0.55) ? randi(60,maxGap) : 0;
+    x += w + gap;
+  }
+  // 마지막 골 발판 + 깃발
+  plats.push({x:x, y:GROUND_Y, w:520, h:120});
+  const goalX = x+160;
+  // 골 코인 보너스
+  for(let k=0;k<6;k++) coins.push({x:x+40+k*30, y:GROUND_Y-50-(k%3)*30, got:false, t:rand(0,6)});
+  return {plats, coins, enemies, goalX, worldEnd:x+520, spawnX:120, spawnY:GROUND_Y-60};
+}
+
+/* ============================ 플레이어 객체 ============================= */
+function makePlayer(i, data){
+  return {
+    idx:i, rig:state.rigs[i],
+    x:data.spawnX + i*36, y:data.spawnY,
+    vx:0, vy:0, dir:1, onGround:false,
+    lives:3, alive:true, spectating:false,
+    walkPhase:0, idle:rand(0,6), invuln:0, respawn:0, won:false,
+  };
+}
+
+function startGame(n, level){
+  state.numPlayers=n; state.level=level; state.phase='play'; state.coins=0;
+  const data=genLevel(level); state.level_data=data;
+  state.players=[]; for(let i=0;i<n;i++) state.players.push(makePlayer(i,data));
+  state.camX=0;
+  buildHud();
+  show(null);
+  document.getElementById('hud').classList.add('on');
+  const lv=document.getElementById('lvlHud'); lv.classList.add('on');
+  lv.textContent='스테이지 '+level+'  ·  🪙 코인을 모으고 깃발까지!';
+}
+
+function buildHud(){
+  const lb=document.getElementById('lifebox'); lb.innerHTML='';
+  state.players.forEach((p,i)=>{
+    const el=document.createElement('div'); el.className='ptag'; el.id='ptag'+i;
+    el.style.color=PCOL[i];
+    lb.appendChild(el);
+  });
+  updateHud();
+}
+function updateHud(){
+  state.players.forEach((p,i)=>{
+    const el=document.getElementById('ptag'+i); if(!el) return;
+    let hearts = p.spectating ? '💀' : '❤️'.repeat(Math.max(0,p.lives));
+    el.innerHTML = 'P'+(i+1)+' '+hearts + (p.won?' 🏁':'');
+  });
+  document.getElementById('coinHud').textContent='🪙 '+state.coins;
+}
+
+/* ============================ 물리/충돌 ================================= */
+function aabb(ax,ay,aw,ah,bx,by,bw,bh){ return ax<bx+bw && ax+aw>bx && ay<by+bh && ay+ah>by; }
+
+function updatePlayer(p, f){
+  if(p.spectating) return;
+  if(p.respawn>0){ p.respawn-=f; return; }
+
+  const km=KEYMAP[p.idx];
+  let move=0;
+  if(keys[km.left]) move-=1;
+  if(keys[km.right]) move+=1;
+  const ACC=0.7, MAX=4.4, FRIC=0.78;
+  p.vx += move*ACC*f;
+  if(move===0) p.vx*=Math.pow(FRIC,f);
+  p.vx=clamp(p.vx,-MAX,MAX);
+  if(move!==0) p.dir=move>0?1:-1;
+
+  // 점프
+  if(jumpEdge[p.idx] && p.onGround){ p.vy=-13.6; p.onGround=false; }
+
+  // 중력
+  p.vy += 0.78*f; p.vy=clamp(p.vy,-20,18);
+
+  // --- X 이동 + 충돌 ---
+  p.x += p.vx*f;
+  for(const pl of state.level_data.plats){
+    if(aabb(p.x-HALF_W, p.y-CHAR_H, HALF_W*2, CHAR_H, pl.x,pl.y,pl.w,pl.h)){
+      if(p.vx>0) p.x = pl.x - HALF_W; else if(p.vx<0) p.x = pl.x+pl.w + HALF_W;
+      p.vx=0;
+    }
+  }
+  if(p.x<HALF_W+ (state.camX*0+0)) {} // (왼쪽 무한—카메라로 제한)
+
+  // --- Y 이동 + 충돌 ---
+  p.onGround=false;
+  p.y += p.vy*f;
+  for(const pl of state.level_data.plats){
+    if(aabb(p.x-HALF_W, p.y-CHAR_H, HALF_W*2, CHAR_H, pl.x,pl.y,pl.w,pl.h)){
+      if(p.vy>0){ p.y=pl.y; p.vy=0; p.onGround=true; }
+      else if(p.vy<0){ p.y=pl.y+pl.h + CHAR_H; p.vy=0; }
+    }
+  }
+
+  // 카메라 왼쪽 경계로 못 나가게
+  const leftBound=state.camX+HALF_W;
+  if(p.x<leftBound) { p.x=leftBound; if(p.vx<0)p.vx=0; }
+
+  // 애니메이션 위상
+  if(p.onGround && Math.abs(p.vx)>0.4) p.walkPhase += 0.25*Math.abs(p.vx)*f;
+  p.idle += 0.05*f;
+  if(p.invuln>0) p.invuln-=f;
+
+  // 추락사
+  if(p.y > WORLD_BOTTOM){ hurt(p, true); }
+
+  // 코인
+  for(const c of state.level_data.coins){
+    if(!c.got && Math.abs(c.x-p.x)<26 && Math.abs((c.y)-(p.y-CHAR_H*0.5))<46){ c.got=true; state.coins++; updateHud(); }
+  }
+
+  // 골인
+  if(p.x >= state.level_data.goalX && !p.won){ p.won=true; updateHud(); endGame(true); }
+}
+
+function hurt(p, fell){
+  if(p.invuln>0 && !fell) return;
+  p.lives--; updateHud();
+  if(p.lives<=0){
+    p.spectating=true; updateHud();
+    if(state.players.every(q=>q.spectating || q.won)) {
+      if(!state.players.some(q=>q.won)) endGame(false);
+    }
+    return;
+  }
+  // 리스폰
+  p.respawn=40; p.invuln=90; p.vx=0; p.vy=0;
+  p.x=clamp(state.camX+160, HALF_W, state.level_data.worldEnd);
+  p.y=120;
+}
+
+function updateEnemies(f){
+  const d=state.level_data;
+  for(const e of d.enemies){
+    if(!e.alive){ e.pop+=f; continue; }
+    e.t+=0.1*f;
+    e.x += e.dir*0.9*f;
+    if(e.x<e.minx){e.x=e.minx;e.dir=1;} if(e.x>e.maxx){e.x=e.maxx;e.dir=-1;}
+    // 플레이어와 충돌
+    for(const p of state.players){
+      if(p.spectating||p.respawn>0) continue;
+      if(aabb(p.x-HALF_W,p.y-CHAR_H,HALF_W*2,CHAR_H, e.x-e.w/2,e.y-e.h,e.w,e.h)){
+        const feet=p.y, top=e.y-e.h;
+        if(p.vy>0 && feet < top+22){ // 밟음
+          e.alive=false; e.pop=0; p.vy=-9; state.coins++; updateHud();
+        } else { hurt(p,false); p.vx=(p.x<e.x?-1:1)*5; p.vy=-6; }
+      }
+    }
+  }
+}
+
+/* ============================ 렌더 ===================================== */
+function drawBackground(){
+  // 하늘 그라데이션
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#1a2e52'); g.addColorStop(0.6,'#24407a'); g.addColorStop(1,'#37618a');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // 패럴럭스 도시 실루엣
+  ctx.save();
+  const off=state.camX*0.3;
+  ctx.fillStyle='#142142';
+  for(let i=-1;i<14;i++){
+    const bx=((i*120 - (off%120))+W)%(W+240)-120;
+    const bh=60+((i*53)%5)*28;
+    ctx.fillRect(bx, H-110-bh*0.0+ (140-bh), 90, bh);
+  }
+  ctx.restore();
+  // 구름
+  ctx.fillStyle='#ffffff22';
+  for(let i=0;i<6;i++){ const cx=((i*260-(state.camX*0.15))%(W+300)+W+300)%(W+300)-150; circle(ctx,cx,80+i*14, 30+ (i%3)*10); }
+}
+
+function drawWorld(){
+  const d=state.level_data;
+  ctx.save(); ctx.translate(-state.camX,0);
+
+  // 발판
+  for(const pl of d.plats){
+    if(pl.x+pl.w < state.camX-40 || pl.x > state.camX+W+40) continue;
+    if(pl.float){
+      ctx.fillStyle='#6d4c41'; rrect(ctx,pl.x,pl.y,pl.w,pl.h,6);
+      ctx.fillStyle='#8d6e63'; ctx.fillRect(pl.x,pl.y,pl.w,5);
+    } else {
+      ctx.fillStyle='#3e2723'; ctx.fillRect(pl.x,pl.y,pl.w,pl.h);
+      ctx.fillStyle='#558b2f'; ctx.fillRect(pl.x,pl.y,pl.w,16); // 잔디
+      ctx.fillStyle='#33691e';
+      for(let gx=pl.x; gx<pl.x+pl.w; gx+=14) ctx.fillRect(gx,pl.y-3,3,5);
+    }
+  }
+
+  // 코인
+  for(const c of d.coins){
+    if(c.got) continue;
+    if(c.x<state.camX-30||c.x>state.camX+W+30) continue;
+    c.t+=0.1;
+    const sx=Math.abs(Math.cos(c.t))*9+3;
+    ctx.fillStyle='#ffd54a'; ctx.beginPath(); ctx.ellipse(c.x,c.y,sx,11,0,0,7); ctx.fill();
+    ctx.fillStyle='#ffb300'; ctx.beginPath(); ctx.ellipse(c.x,c.y,sx*0.5,7,0,0,7); ctx.fill();
+  }
+
+  // 적
+  for(const e of d.enemies){
+    if(e.x<state.camX-40||e.x>state.camX+W+40) continue;
+    if(!e.alive){
+      if(e.pop<14){ ctx.fillStyle='#88888888'; circle(ctx,e.x,e.y-10,14-e.pop); }
+      continue;
+    }
+    const bob=Math.sin(e.t*4)*2;
+    ctx.fillStyle='#7e57c2'; rrect(ctx,e.x-e.w/2,e.y-e.h+bob,e.w,e.h,8);
+    ctx.fillStyle='#fff'; circle(ctx,e.x-6,e.y-e.h+10+bob,5); circle(ctx,e.x+6,e.y-e.h+10+bob,5);
+    ctx.fillStyle='#111'; circle(ctx,e.x-6+e.dir*2,e.y-e.h+10+bob,2.5); circle(ctx,e.x+6+e.dir*2,e.y-e.h+10+bob,2.5);
+    ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(e.x-7,e.y-6+bob); ctx.lineTo(e.x+7,e.y-6+bob); ctx.stroke();
+  }
+
+  // 골 깃발
+  ctx.fillStyle='#cfd8dc'; ctx.fillRect(d.goalX, GROUND_Y-200, 8, 200);
+  ctx.fillStyle='#ff5252'; ctx.beginPath();
+  ctx.moveTo(d.goalX+8,GROUND_Y-200); ctx.lineTo(d.goalX+70,GROUND_Y-178); ctx.lineTo(d.goalX+8,GROUND_Y-156); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.font='28px sans-serif'; ctx.textAlign='center'; ctx.fillText('🏁',d.goalX+30,GROUND_Y-185);
+
+  // 플레이어
+  for(const p of state.players){
+    if(p.spectating) continue;
+    if(p.respawn>0) continue;
+    const blink = p.invuln>0 && (Math.floor(p.invuln/5)%2===0);
+    const ang=poseAngles(p);
+    const oy = p.y - FOOT_OFF;
+    // 이름표
+    ctx.fillStyle=PCOL[p.idx]; ctx.font='bold 13px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('P'+(p.idx+1), p.x, p.y-CHAR_H-8);
+    drawRig(p.rig, p.x, oy, p.dir, ang, PCOL[p.idx], blink?0.4:1);
+  }
+
+  ctx.restore();
+}
+
+/* ============================ 게임 루프 ================================= */
+function endGame(win){
+  if(state.phase!=='play') return;
+  state.phase='end';
+  document.getElementById('endTitle').textContent = win?'🏁 스테이지 클리어!':'💀 게임 오버';
+  document.getElementById('endMsg').innerHTML = win
+    ? `모은 코인 🪙 <b>${state.coins}</b> 개!<br>다음 스테이지는 더 길고 더 어려워요.`
+    : `모은 코인 🪙 <b>${state.coins}</b> 개.<br>다시 도전해볼까?`;
+  document.getElementById('nextLevel').style.display = win?'':'none';
+  show('scrEnd');
+}
+document.getElementById('nextLevel').onclick=()=>startGame(state.numPlayers, state.level+1);
+document.getElementById('retry').onclick=()=>startGame(state.numPlayers, state.level);
+document.getElementById('toTitle').onclick=()=>{ state.phase='title'; show('scrTitle'); };
+
+function updateCamera(f){
+  // 살아있는 플레이어 중 가장 오른쪽
+  let lead=state.camX+W*0.4;
+  state.players.forEach(p=>{ if(!p.spectating) lead=Math.max(lead,p.x); });
+  const target=clamp(lead - W*0.4, 0, state.level_data.worldEnd - W);
+  state.camX += (target-state.camX)*Math.min(1,0.12*f);
+  if(state.camX<0) state.camX=0;
+}
+
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt = state.lastT? (t-state.lastT):16.7; state.lastT=t;
+  const f = clamp(dt/16.7, 0.5, 2.2);
+
+  if(state.phase==='play'){
+    for(const p of state.players) updatePlayer(p,f);
+    updateEnemies(f);
+    updateCamera(f);
+    // jumpEdge 소비
+    drawBackground();
+    drawWorld();
+  } else {
+    // 타이틀/그리기/엔드 화면 배경(잔잔)
+    drawBackground();
+  }
+  for(let i=0;i<4;i++) jumpEdge[i]=false;
+}
+requestAnimationFrame(loop);
+
+// 초기 화면
+show('scrTitle');
+</script>
+</body>
+</html>

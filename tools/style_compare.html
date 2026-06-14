@@ -1,0 +1,54 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+  body{margin:0;background:#fff;font-family:system-ui,sans-serif;}
+  .wrap{display:flex;}
+  .col{flex:1;text-align:center;padding:24px 10px;}
+  .col h2{margin:0 0 4px;font-size:22px;}
+  .col p{margin:0 0 14px;color:#666;font-size:14px;}
+  .a{background:#fff3c4;} .b{background:#1a1030;}
+  .b h2,.b p{color:#fff;} .b p{color:#bba;}
+  img{image-rendering:pixelated;width:260px;height:260px;object-fit:contain;}
+  .frame{background:#fff;border-radius:18px;display:inline-block;padding:8px;}
+</style></head><body>
+<div class="wrap">
+  <div class="col a">
+    <h2>A. 귀엽게 (치비 고질라풍 · 플랫 벡터)</h2>
+    <p>굵은 외곽선 + 플랫 단색. 낙서/아이 게임 컨셉과 매칭</p>
+    <!-- Flat Chibi-Godzilla style, hand-authored SVG -->
+    <svg width="300" height="300" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="#1b1b1b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+        <!-- tail -->
+        <path d="M205 235 q55 5 60 -35 q3 -28 -22 -30 q-18 -1 -16 18 q1 14 16 12" fill="#5fb84a"/>
+        <!-- back spikes -->
+        <path d="M120 70 l14 -34 l16 34 z" fill="#fff7e0"/>
+        <path d="M150 64 l16 -40 l18 40 z" fill="#fff7e0"/>
+        <path d="M184 74 l16 -34 l15 36 z" fill="#fff7e0"/>
+        <!-- legs -->
+        <path d="M120 232 q-6 30 8 34 q16 4 16 -22 z" fill="#5fb84a"/>
+        <path d="M176 232 q6 30 -8 34 q-16 4 -16 -22 z" fill="#5fb84a"/>
+        <!-- body -->
+        <path d="M150 60 q66 0 70 86 q4 90 -70 92 q-74 -2 -70 -92 q4 -86 70 -86 z" fill="#5fb84a"/>
+        <!-- belly -->
+        <path d="M150 150 q34 0 34 44 q0 38 -34 38 q-34 0 -34 -38 q0 -44 34 -44z" fill="#eafbe0" stroke-width="5"/>
+        <!-- arms -->
+        <path d="M96 168 q-22 6 -18 26 q3 14 16 8" fill="#5fb84a"/>
+        <path d="M204 168 q22 6 18 26 q-3 14 -16 8" fill="#5fb84a"/>
+        <!-- white face patch -->
+        <ellipse cx="150" cy="120" rx="40" ry="34" fill="#ffffff" stroke-width="6"/>
+      </g>
+      <!-- eyes + nose (no outline) -->
+      <ellipse cx="135" cy="112" rx="6.5" ry="9" fill="#1b1b1b"/>
+      <ellipse cx="165" cy="112" rx="6.5" ry="9" fill="#1b1b1b"/>
+      <circle cx="137" cy="109" r="2" fill="#fff"/>
+      <circle cx="167" cy="109" r="2" fill="#fff"/>
+      <path d="M138 130 q12 12 24 0" stroke="#1b1b1b" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <circle cx="118" cy="128" r="7" fill="#f7a8a8" opacity=".7"/>
+      <circle cx="182" cy="128" r="7" fill="#f7a8a8" opacity=".7"/>
+    </svg>
+  </div>
+  <div class="col b">
+    <h2>B. 멋지게 (실사풍 몬스터버스 · 픽셀아트)</h2>
+    <p>디테일한 비늘·등지느러미·명암. PixelLab 생성</p>
+    <div class="frame"><img src="../assets/raw/godzilla_v2.png" alt="cool"></div>
+  </div>
+</div>
+</body></html>

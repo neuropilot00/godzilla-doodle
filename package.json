@@ -1,0 +1,15 @@
+{
+  "name": "godzilla-doodle",
+  "version": "0.1.0",
+  "description": "고질라 낙서 대모험 — 그림이 움직이는 횡스크롤 플랫포머 (아들용)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
